@@ -36,6 +36,9 @@ class BrowserController {
 
         this.browser = await chromium.launch({
             headless: !this.isHeaded,
+            handleSIGINT: false,
+            handleSIGTERM: false,
+            handleSIGHUP: false,
             args: [
                 '--no-sandbox',
                 '--disable-setuid-sandbox',
@@ -43,6 +46,14 @@ class BrowserController {
                 '--disable-features=IsolateOrigins,site-per-process',
                 '--window-size=1280,800'
             ]
+        });
+
+        this.browser.on('disconnected', () => {
+            logger.info('Chromium browser window closed. Server remains online.');
+            this.browser = null;
+            this.context = null;
+            this.page = null;
+            this.setStatus('IDLE');
         });
 
         const storageState = sessionManager.getSessionPath();

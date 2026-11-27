@@ -18,6 +18,9 @@ process.on('unhandledRejection', (reason) => {
 async function bootstrap() {
     logger.info('Starting Chromium-Based External Fetch System...');
 
+    // Standing heartbeat to guarantee Node process stays alive indefinitely
+    setInterval(() => {}, 60000);
+
     // Start API Server
     const { server } = createServer(PORT);
 
