@@ -193,7 +193,7 @@ class FetchEngine extends EventEmitter {
             this.emit('network_response', resEntry);
 
             // If response is a master manifest or child playlist, read and correlate all tracks
-            if ((resUrl.includes('.m3u8') || resUrl.includes('/hls/') || contentType.includes('mpegurl')) && status === 200) {
+            if ((resUrl.includes('.m3u8') || resUrl.includes('/hls/') || resUrl.includes('master.txt') || resUrl.includes('/m3/') || contentType.includes('mpegurl')) && status === 200) {
                 res.text().then(text => {
                     if (hlsParser.isMasterPlaylist(text)) {
                         const parsed = hlsParser.parseMasterPlaylist(text, resUrl);
@@ -376,8 +376,8 @@ class FetchEngine extends EventEmitter {
                 logger.info('Waiting for video player to fire streaming requests & master manifest...');
                 const mediaWaitStart = Date.now();
                 while (Date.now() - mediaWaitStart < 8000) {
-                    const hasMaster = mediaStreams.some(m => m.isMaster || m.url.includes('master.m3u8'));
-                    const hasChild = mediaStreams.some(m => m.url.includes('/hls/'));
+                    const hasMaster = mediaStreams.some(m => m.isMaster || m.url.includes('master.m3u8') || m.url.includes('master.txt'));
+                    const hasChild = mediaStreams.some(m => m.url.includes('/hls/') || m.url.includes('/m3/'));
                     if (hasMaster && hasChild && manifestTrackMap.size > 0) {
                         logger.success(`Captured Master Manifest and correlated ${manifestTrackMap.size} tracks!`);
                         await page.waitForTimeout(1000);
@@ -476,7 +476,7 @@ class FetchEngine extends EventEmitter {
         try {
             for (const frame of page.frames()) {
                 try {
-                    const playBtn = frame.locator('button[class*="play"], [aria-label*="play" i], video, .vjs-big-play-button, .jw-display-icon-container').first();
+                    const playBtn = frame.locator('button[class*="play"], [aria-label*="play" i], video, .vjs-big-play-button, .jw-display-icon-container, #player, .play-button, .jw-preview').first();
                     if (await playBtn.isVisible({ timeout: 1000 })) {
                         await playBtn.click({ timeout: 2000 });
                         logger.info('Clicked media play trigger inside frame.');

@@ -35,14 +35,22 @@ function createServer(port = 3000) {
     const sseClients = new Set();
 
     function broadcastSSE(eventType, data) {
-        const payload = `event: ${eventType}\ndata: ${JSON.stringify(data)}\n\n`;
-        for (const client of sseClients) {
+        try {
+            let serialized;
             try {
-                client.write(payload);
+                serialized = JSON.stringify(data);
             } catch (_) {
-                sseClients.delete(client);
+                serialized = JSON.stringify({ message: String(data) });
             }
-        }
+            const payload = `event: ${eventType}\ndata: ${serialized}\n\n`;
+            for (const client of sseClients) {
+                try {
+                    client.write(payload);
+                } catch (_) {
+                    sseClients.delete(client);
+                }
+            }
+        } catch (_) {}
     }
 
     // Connect event listeners to SSE broadcaster
@@ -84,14 +92,24 @@ function createServer(port = 3000) {
 
             logger.info(`Analyzing HLS Playlist structure for: ${url.substring(0, 80)}...`);
 
+            let effectiveReferer = referer;
+            try {
+                const targetHost = new URL(url).hostname;
+                if (targetHost.includes('zephyrix') || targetHost.includes('zn-grid') || (effectiveReferer && effectiveReferer.includes('animeworld'))) {
+                    effectiveReferer = 'https://play.zephyrix.org/';
+                } else if (targetHost.includes('ravok') || targetHost.includes('as-cdn') || (effectiveReferer && effectiveReferer.includes('animesalt'))) {
+                    effectiveReferer = 'https://animesalt.cx/';
+                }
+            } catch (_) {}
+
             // Fetch manifest using fetch with proper headers
             const fetchHeaders = {
                 'User-Agent': browserController.userAgent,
                 'Accept': '*/*'
             };
-            if (referer) {
-                fetchHeaders['Referer'] = referer;
-                fetchHeaders['Origin'] = new URL(referer).origin;
+            if (effectiveReferer) {
+                fetchHeaders['Referer'] = effectiveReferer;
+                fetchHeaders['Origin'] = new URL(effectiveReferer).origin;
             }
 
             // Attach session cookies if available
@@ -212,13 +230,29 @@ function createServer(port = 3000) {
                 return res.status(400).send('url query parameter required');
             }
 
+            let targetHost = '';
+            try {
+                targetHost = new URL(targetUrl).hostname;
+            } catch (_) {}
+
+            let effectiveReferer = referer;
+            // Upstream CDNs for zephyrix & zn-grid STRICTLY require Referer: https://play.zephyrix.org/
+            // Upstream CDNs for ravok & as-cdn STRICTLY require Referer: https://animesalt.cx/
+            if (targetHost.includes('zephyrix') || targetHost.includes('zn-grid') || (effectiveReferer && effectiveReferer.includes('animeworld'))) {
+                effectiveReferer = 'https://play.zephyrix.org/';
+            } else if (targetHost.includes('ravok') || targetHost.includes('as-cdn') || (effectiveReferer && effectiveReferer.includes('animesalt'))) {
+                effectiveReferer = 'https://animesalt.cx/';
+            } else if (!effectiveReferer) {
+                effectiveReferer = targetUrl;
+            }
+
             const fetchHeaders = {
                 'User-Agent': browserController.userAgent,
                 'Accept': '*/*'
             };
-            // Note: Never forward Origin header to upstream CDNs (e.g. as-cdn*.top) as nginx returns 500 when Origin is present
-            if (referer) {
-                fetchHeaders['Referer'] = referer;
+            // Note: Never forward Origin header to upstream CDNs (e.g. as-cdn*.top, zn-grid*.top) as nginx returns 500 when Origin is present
+            if (effectiveReferer) {
+                fetchHeaders['Referer'] = effectiveReferer;
             }
 
             // Include range header if requested by player
@@ -227,7 +261,6 @@ function createServer(port = 3000) {
             }
 
             // Attach session cookies only for provider domains (not third-party CDNs)
-            const targetHost = new URL(targetUrl).hostname;
             if (targetHost.includes('ravok') || targetHost.includes('animesalt')) {
                 const cookies = await sessionManager.getCookies(browserController.context);
                 if (cookies && cookies.length > 0) {
@@ -252,8 +285,8 @@ function createServer(port = 3000) {
             const acceptRanges = response.headers.get('accept-ranges');
             if (acceptRanges) res.setHeader('Accept-Ranges', acceptRanges);
 
-            // If it's a playlist (.m3u8), rewrite relative URIs so child requests also go through proxy
-            const isPlaylist = targetUrl.includes('.m3u8') || targetUrl.includes('/hls/') || contentType.includes('mpegurl');
+            // If it's a playlist (.m3u8, master.txt, /m3/), rewrite relative URIs so child requests also go through proxy
+            const isPlaylist = targetUrl.includes('.m3u8') || targetUrl.includes('/hls/') || targetUrl.includes('master.txt') || targetUrl.includes('/m3/') || contentType.includes('mpegurl');
 
             if (isPlaylist && response.ok) {
                 const text = await response.text();
@@ -281,7 +314,7 @@ function createServer(port = 3000) {
                         if (trimmed.startsWith('#EXT-X-MEDIA:') && trimmed.includes('URI=')) {
                             return trimmed.replace(/URI="([^"]+)"/, (match, rawUri) => {
                                 const resolved = hlsParser.resolveUri(targetUrl, rawUri);
-                                const proxied = `${proxyBase}/api/proxy-hls?url=${encodeURIComponent(resolved)}&referer=${encodeURIComponent(referer || targetUrl)}`;
+                                const proxied = `${proxyBase}/api/proxy-hls?url=${encodeURIComponent(resolved)}&referer=${encodeURIComponent(effectiveReferer || targetUrl)}`;
                                 return `URI="${proxied}"`;
                             });
                         }
@@ -289,7 +322,7 @@ function createServer(port = 3000) {
                     }
                     // It's a variant or segment URI! Rewrite it through proxy
                     const resolved = hlsParser.resolveUri(targetUrl, trimmed);
-                    return `${proxyBase}/api/proxy-hls?url=${encodeURIComponent(resolved)}&referer=${encodeURIComponent(referer || targetUrl)}`;
+                    return `${proxyBase}/api/proxy-hls?url=${encodeURIComponent(resolved)}&referer=${encodeURIComponent(effectiveReferer || targetUrl)}`;
                 }).join('\n');
 
                 res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
@@ -300,8 +333,8 @@ function createServer(port = 3000) {
             const arrayBuf = await response.arrayBuffer();
             const buf = Buffer.from(arrayBuf);
 
-            // If payload starts with 0x47, it's a standard MPEG-TS segment regardless of filename extension (.js/.css)
-            if (buf.length > 0 && buf[0] === 0x47) {
+            // If payload starts with 0x47 or belongs to zn-grid, it's a standard MPEG-TS segment regardless of filename extension (.js/.css)
+            if (buf.length > 0 && (buf[0] === 0x47 || targetHost.includes('zn-grid'))) {
                 res.setHeader('Content-Type', 'video/mp2t');
             }
 

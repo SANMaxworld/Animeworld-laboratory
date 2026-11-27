@@ -37,6 +37,92 @@ body {
     gap: 16px;
 }
 
+/* Dual Laboratory Switcher Bar */
+.lab-switcher-bar {
+    display: flex;
+    gap: 14px;
+    background: #111827;
+    padding: 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+}
+
+.lab-tab-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 18px;
+    background: var(--card-bg);
+    border: 2px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    text-align: left;
+    color: var(--text-secondary);
+}
+
+.lab-tab-btn:hover {
+    background: #1e293b;
+    color: var(--text-primary);
+    border-color: rgba(59, 130, 246, 0.4);
+}
+
+.lab-tab-btn.active {
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.18), rgba(16, 185, 129, 0.12));
+    border-color: #3b82f6;
+    box-shadow: 0 4px 18px rgba(59, 130, 246, 0.25);
+    color: #fff;
+}
+
+.lab-tab-btn .tab-icon {
+    font-size: 26px;
+    transition: transform 0.2s ease;
+}
+
+.lab-tab-btn.active .tab-icon {
+    transform: scale(1.12);
+}
+
+.lab-tab-btn .tab-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.lab-tab-btn .tab-name {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.lab-tab-btn .tab-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    background: rgba(16, 185, 129, 0.2);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    color: #34d399;
+    border-radius: 12px;
+    width: fit-content;
+}
+
+.lab-tab-btn .tab-badge.secondary {
+    background: rgba(59, 130, 246, 0.18);
+    border-color: rgba(59, 130, 246, 0.35);
+    color: #60a5fa;
+}
+
+.lab-view-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.lab-view-panel.hidden {
+    display: none !important;
+}
+
 /* Navbar */
 .navbar {
     display: flex;

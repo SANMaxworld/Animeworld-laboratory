@@ -48,6 +48,12 @@
             this._initListeners();
             this._startPrecisionDetector();
 
+            // Ensure video element is cleanly unmuted and full volume for physical speaker output
+            if (this.video) {
+                this.video.muted = false;
+                this.video.volume = 1.0;
+            }
+
             this.log('DualTrackSyncController initialized. Mode: UNIFIED_MASTER');
         }
 
@@ -598,7 +604,8 @@
                 this.video.removeAttribute('src');
                 this.video.src = '';
                 this.video.load();
-                this.video.muted = true;
+                this.video.muted = false;
+                this.video.volume = 1.0;
             }
 
             this._listeners.forEach(({ target, event, handler }) => {

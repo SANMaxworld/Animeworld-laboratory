@@ -41,8 +41,7 @@ class BrowserController {
                 '--disable-setuid-sandbox',
                 '--disable-blink-features=AutomationControlled',
                 '--disable-features=IsolateOrigins,site-per-process',
-                '--window-size=1280,800',
-                '--mute-audio'
+                '--window-size=1280,800'
             ]
         });
 

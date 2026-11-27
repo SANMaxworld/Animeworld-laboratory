@@ -17,6 +17,9 @@ class ResponseParser {
         return (
             lowerUrl.includes('.m3u8') ||
             lowerUrl.includes('/hls/') ||
+            lowerUrl.includes('master.txt') ||
+            lowerUrl.includes('/m3/') ||
+            lowerUrl.includes('zn-grid') ||
             lowerUrl.includes('.mpd') ||
             lowerUrl.includes('.mp4') ||
             lowerUrl.includes('.aac') ||
@@ -36,14 +39,14 @@ class ResponseParser {
         const lowerUrl = url.toLowerCase();
         const lowerType = (contentType || '').toLowerCase();
 
-        if (lowerUrl.includes('master.m3u8') || lowerUrl.includes('playlist.m3u8') || lowerUrl.includes('index.m3u8')) {
+        if (lowerUrl.includes('master.m3u8') || lowerUrl.includes('master.txt') || lowerUrl.includes('playlist.m3u8') || lowerUrl.includes('index.m3u8')) {
             return 'MASTER_HLS'; // Contains manifest linking Video + Audio together!
         }
         if (lowerUrl.includes('audio') || lowerUrl.includes('.aac') || lowerUrl.includes('.m4a') || lowerType.includes('audio/')) {
             return 'AUDIO_TRACK';
         }
-        if (lowerUrl.includes('.m3u8') || lowerUrl.includes('/hls/')) {
-            return 'HLS_VARIANT'; // Child stream (demuxed video-only)
+        if (lowerUrl.includes('.m3u8') || lowerUrl.includes('/hls/') || lowerUrl.includes('/m3/')) {
+            return 'HLS_VARIANT'; // Child stream (demuxed video-only or audio)
         }
         if (lowerUrl.includes('.mpd')) {
             return 'DASH_MANIFEST';
